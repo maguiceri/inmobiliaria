@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# large media files — keep local, serve from CDN or copy manually
+public/*.mp4
+public/*.mov
+public/*.webm
