@@ -104,7 +104,13 @@ export default function Home() {
     const video = videoRef.current;
     if (!video) return;
 
+    // iOS Safari ignores preload="auto" — call load() explicitly to start fetching
+    video.load();
+
     const onMetadata = () => {
+      // iOS Safari requires play() before currentTime seeking works.
+      // We play for one tick then immediately pause — video never actually renders a "playing" frame.
+      video.play().then(() => video.pause()).catch(() => {});
       setVideoReady(true);
       setTimeout(() => setLoading(false), 600);
     };
@@ -145,7 +151,7 @@ export default function Home() {
     video.pause();
 
     const loop = () => {
-      if (video.readyState >= 2 && isFinite(video.duration) && video.duration > 0) {
+      if (video.readyState >= 1 && isFinite(video.duration) && video.duration > 0) {
         const target = targetProgressRef.current * video.duration;
         const current = video.currentTime;
         const diff = target - current;
@@ -247,6 +253,7 @@ export default function Home() {
           <video
             ref={videoRef}
             src="/inmobiliaria-scrub.mp4"
+            poster="/poster.jpg"
             playsInline
             muted
             preload="auto"
