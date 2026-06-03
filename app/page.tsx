@@ -68,7 +68,6 @@ function getSectionOpacity(section: (typeof SECTIONS)[0], progress: number, inde
   if (!isActive) return 0;
   const range = section.end - section.start;
   const local = (progress - section.start) / range;
-  // First section has no previous section to slide in from, so skip fade-in
   if (index > 0 && local < 0.12) return local / 0.12;
   if (local > 0.85) return (1 - local) / 0.15;
   return 1;
@@ -92,6 +91,14 @@ export default function Home() {
   const [videoReady, setVideoReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingPct, setLoadingPct] = useState(0);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const check = () => setIsMobile(window.innerWidth < 640);
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, []);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -109,7 +116,6 @@ export default function Home() {
       }
     };
 
-    // If the video fails (not deployed, wrong path, etc.) show the site anyway
     const onError = () => {
       setVideoReady(false);
       setLoading(false);
@@ -121,7 +127,6 @@ export default function Home() {
 
     if (video.readyState >= 1) onMetadata();
 
-    // Hard timeout: never stay on loading screen more than 8s
     const timeout = setTimeout(() => setLoading(false), 8000);
 
     return () => {
@@ -132,9 +137,6 @@ export default function Home() {
     };
   }, []);
 
-  // Continuous lerp animation loop — runs at 60fps and smoothly advances
-  // video.currentTime toward the scroll target in small increments.
-  // This avoids the keyframe-jump artifacts that direct seeking produces.
   useEffect(() => {
     if (!videoReady) return;
     const video = videoRef.current;
@@ -143,19 +145,14 @@ export default function Home() {
     video.pause();
 
     const loop = () => {
-      if (
-        video.readyState >= 2 &&
-        isFinite(video.duration) &&
-        video.duration > 0
-      ) {
+      if (video.readyState >= 2 && isFinite(video.duration) && video.duration > 0) {
         const target = targetProgressRef.current * video.duration;
         const current = video.currentTime;
         const diff = target - current;
-        // Seek directly for large gaps, lerp for small ones to avoid micro-jitter
         if (Math.abs(diff) > 0.5) {
-          video.currentTime = target; // big jump: go directly
+          video.currentTime = target;
         } else if (Math.abs(diff) > 0.033) {
-          video.currentTime = current + diff * 0.5; // small gap: lerp 50% per frame
+          video.currentTime = current + diff * 0.5;
         }
       }
       animFrameRef.current = requestAnimationFrame(loop);
@@ -167,7 +164,6 @@ export default function Home() {
     };
   }, [videoReady]);
 
-  // Scroll handler only updates the target — the loop above chases it smoothly
   useEffect(() => {
     if (!videoReady) return;
 
@@ -192,6 +188,8 @@ export default function Home() {
     const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
     window.scrollTo({ top: mid * maxScroll, behavior: "smooth" });
   };
+
+  const px = isMobile ? "20px" : "40px";
 
   return (
     <>
@@ -241,16 +239,10 @@ export default function Home() {
         </div>
       </div>
 
-      {/* Scrollable spacer — drives the video */}
+      {/* Scrollable spacer */}
       <div style={{ height: "600vh" }}>
         {/* Fixed video + UI layer */}
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            zIndex: 0,
-          }}
-        >
+        <div style={{ position: "fixed", inset: 0, zIndex: 0 }}>
           {/* Video */}
           <video
             ref={videoRef}
@@ -267,35 +259,26 @@ export default function Home() {
             }}
           />
 
-          {/* Cinematic gradient overlays */}
+          {/* Gradient overlays — stronger bottom gradient on mobile for text legibility */}
           <div
             style={{
               position: "absolute",
               inset: 0,
-              background:
-                "linear-gradient(to top, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.15) 40%, rgba(0,0,0,0.35) 100%)",
+              background: isMobile
+                ? "linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.2) 50%, rgba(0,0,0,0.4) 100%)"
+                : "linear-gradient(to top, rgba(0,0,0,0.75) 0%, rgba(0,0,0,0.15) 40%, rgba(0,0,0,0.35) 100%)",
             }}
           />
           <div
             style={{
               position: "absolute",
               inset: 0,
-              background:
-                "linear-gradient(to right, rgba(0,0,0,0.45) 0%, transparent 60%)",
+              background: "linear-gradient(to right, rgba(0,0,0,0.45) 0%, transparent 70%)",
             }}
           />
 
           {/* Progress bar */}
-          <div
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              right: 0,
-              height: "2px",
-              background: "rgba(255,255,255,0.08)",
-            }}
-          >
+          <div style={{ position: "absolute", top: 0, left: 0, right: 0, height: "2px", background: "rgba(255,255,255,0.08)" }}>
             <div
               style={{
                 height: "100%",
@@ -316,14 +299,14 @@ export default function Home() {
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
-              padding: "28px 40px",
+              padding: isMobile ? "20px 20px" : "28px 40px",
             }}
           >
             <div>
               <p style={{ color: "rgba(255,255,255,0.5)", fontSize: "10px", letterSpacing: "0.25em", textTransform: "uppercase", marginBottom: "2px" }}>
                 Inmobiliaria
               </p>
-              <p style={{ color: "#fff", fontSize: "20px", fontWeight: 700, letterSpacing: "0.05em" }}>
+              <p style={{ color: "#fff", fontSize: isMobile ? "18px" : "20px", fontWeight: 700, letterSpacing: "0.05em" }}>
                 360°
               </p>
             </div>
@@ -335,13 +318,12 @@ export default function Home() {
               }}
               style={{
                 color: "rgba(255,255,255,0.75)",
-                fontSize: "12px",
+                fontSize: "11px",
                 letterSpacing: "0.15em",
                 textTransform: "uppercase",
                 textDecoration: "none",
                 border: "1px solid rgba(255,255,255,0.25)",
-                padding: "10px 20px",
-                transition: "all 0.2s ease",
+                padding: isMobile ? "8px 14px" : "10px 20px",
                 cursor: "pointer",
               }}
             >
@@ -349,36 +331,79 @@ export default function Home() {
             </a>
           </div>
 
-          {/* Section nav dots */}
-          <div
-            style={{
-              position: "absolute",
-              right: "40px",
-              top: "50%",
-              transform: "translateY(-50%)",
-              display: "flex",
-              flexDirection: "column",
-              gap: "12px",
-              alignItems: "center",
-            }}
-          >
-            {SECTIONS.map((s) => (
-              <button
-                key={s.id}
-                onClick={() => scrollToSection(s)}
-                title={s.label}
-                style={{
-                  all: "unset",
-                  cursor: "pointer",
-                  width: "4px",
-                  borderRadius: "2px",
-                  background: s.id === activeSection.id ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.3)",
-                  height: s.id === activeSection.id ? "28px" : "4px",
-                  transition: "all 0.4s cubic-bezier(0.4, 0, 0.2, 1)",
-                }}
-              />
-            ))}
-          </div>
+          {/* Section nav dots — hidden on mobile, shown on desktop */}
+          {!isMobile && (
+            <div
+              style={{
+                position: "absolute",
+                right: "40px",
+                top: "50%",
+                transform: "translateY(-50%)",
+                display: "flex",
+                flexDirection: "column",
+                gap: "12px",
+                alignItems: "center",
+              }}
+            >
+              {SECTIONS.map((s) => (
+                <button
+                  key={s.id}
+                  onClick={() => scrollToSection(s)}
+                  title={s.label}
+                  style={{
+                    all: "unset",
+                    cursor: "pointer",
+                    width: "4px",
+                    borderRadius: "2px",
+                    background: s.id === activeSection.id ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.3)",
+                    height: s.id === activeSection.id ? "28px" : "4px",
+                    transition: "all 0.4s cubic-bezier(0.4, 0, 0.2, 1)",
+                  }}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Mobile section dots — bottom center, larger tap targets */}
+          {isMobile && (
+            <div
+              style={{
+                position: "absolute",
+                bottom: "60px",
+                left: "50%",
+                transform: "translateX(-50%)",
+                display: "flex",
+                flexDirection: "row",
+                gap: "6px",
+                alignItems: "center",
+              }}
+            >
+              {SECTIONS.map((s) => (
+                <button
+                  key={s.id}
+                  onClick={() => scrollToSection(s)}
+                  style={{
+                    all: "unset",
+                    cursor: "pointer",
+                    padding: "8px 4px",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <div
+                    style={{
+                      borderRadius: "2px",
+                      background: s.id === activeSection.id ? "rgba(255,255,255,0.9)" : "rgba(255,255,255,0.3)",
+                      width: s.id === activeSection.id ? "20px" : "4px",
+                      height: "4px",
+                      transition: "all 0.4s cubic-bezier(0.4, 0, 0.2, 1)",
+                    }}
+                  />
+                </button>
+              ))}
+            </div>
+          )}
 
           {/* Animated section content */}
           {SECTIONS.map((section, index) => {
@@ -389,9 +414,10 @@ export default function Home() {
                 key={section.id}
                 style={{
                   position: "absolute",
-                  bottom: "88px",
-                  left: "40px",
-                  maxWidth: "560px",
+                  bottom: isMobile ? "100px" : "88px",
+                  left: px,
+                  right: isMobile ? px : "auto",
+                  maxWidth: isMobile ? "none" : "560px",
                   opacity,
                   transform: `translateY(${translateY}px)`,
                   transition: "opacity 0.15s ease, transform 0.15s ease",
@@ -404,7 +430,7 @@ export default function Home() {
                     fontSize: "10px",
                     letterSpacing: "0.3em",
                     textTransform: "uppercase",
-                    marginBottom: "16px",
+                    marginBottom: isMobile ? "10px" : "16px",
                   }}
                 >
                   {section.label}
@@ -412,10 +438,10 @@ export default function Home() {
                 <h1
                   style={{
                     color: "#fff",
-                    fontSize: "clamp(48px, 7vw, 84px)",
+                    fontSize: isMobile ? "clamp(36px, 10vw, 52px)" : "clamp(48px, 7vw, 84px)",
                     fontWeight: 700,
                     lineHeight: 1.0,
-                    marginBottom: "20px",
+                    marginBottom: isMobile ? "12px" : "20px",
                     letterSpacing: "-0.02em",
                   }}
                 >
@@ -425,10 +451,10 @@ export default function Home() {
                     {section.titleLines[1]}
                   </span>
                 </h1>
-                <p style={{ color: "rgba(255,255,255,0.75)", fontSize: "16px", marginBottom: "10px", fontWeight: 400 }}>
+                <p style={{ color: "rgba(255,255,255,0.75)", fontSize: isMobile ? "14px" : "16px", marginBottom: "8px", fontWeight: 400 }}>
                   {section.subtitle}
                 </p>
-                <p style={{ color: "rgba(255,255,255,0.45)", fontSize: "13px", letterSpacing: "0.05em" }}>
+                <p style={{ color: "rgba(255,255,255,0.45)", fontSize: isMobile ? "12px" : "13px", letterSpacing: "0.05em" }}>
                   {section.detail}
                 </p>
               </div>
@@ -439,7 +465,7 @@ export default function Home() {
           <div
             style={{
               position: "absolute",
-              bottom: "36px",
+              bottom: isMobile ? "28px" : "36px",
               left: "50%",
               transform: "translateX(-50%)",
               display: "flex",
@@ -448,68 +474,93 @@ export default function Home() {
               gap: "10px",
               opacity: progress < 0.04 ? 1 : 0,
               transition: "opacity 0.5s ease",
+              whiteSpace: "nowrap",
             }}
           >
             <p style={{ color: "rgba(255,255,255,0.4)", fontSize: "10px", letterSpacing: "0.25em", textTransform: "uppercase" }}>
-              Scroll para explorar
+              {isMobile ? "Deslizá para explorar" : "Scroll para explorar"}
             </p>
             <div
               style={{
                 width: "1px",
-                height: "36px",
+                height: "28px",
                 background: "linear-gradient(to bottom, rgba(255,255,255,0.5), transparent)",
                 animation: "pulse 1.8s ease-in-out infinite",
               }}
             />
           </div>
 
-          {/* Section label badge */}
-          <div
-            style={{
-              position: "absolute",
-              top: "50%",
-              left: "40px",
-              transform: "translateY(-50%) rotate(-90deg)",
-              transformOrigin: "left center",
-              color: "rgba(255,255,255,0.25)",
-              fontSize: "10px",
-              letterSpacing: "0.3em",
-              textTransform: "uppercase",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {activeSection.label}
-          </div>
+          {/* Section label badge — desktop only, hides on mobile to avoid overlap */}
+          {!isMobile && (
+            <div
+              style={{
+                position: "absolute",
+                top: "50%",
+                left: "40px",
+                transform: "translateY(-50%) rotate(-90deg)",
+                transformOrigin: "left center",
+                color: "rgba(255,255,255,0.25)",
+                fontSize: "10px",
+                letterSpacing: "0.3em",
+                textTransform: "uppercase",
+                whiteSpace: "nowrap",
+              }}
+            >
+              {activeSection.label}
+            </div>
+          )}
         </div>
       </div>
 
       {/* Property detail section */}
       <div id="contacto" style={{ position: "relative", zIndex: 10, background: "#0a0a0a" }}>
-        {/* Divider */}
         <div style={{ height: "1px", background: "linear-gradient(to right, transparent, rgba(255,255,255,0.15), transparent)" }} />
 
-        <div style={{ maxWidth: "1100px", margin: "0 auto", padding: "96px 40px" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "80px" }}>
+        <div style={{ maxWidth: "1100px", margin: "0 auto", padding: isMobile ? "60px 20px" : "96px 40px" }}>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr",
+              gap: isMobile ? "48px" : "80px",
+            }}
+          >
             {/* Left: Main info */}
             <div>
               <p style={{ color: "rgba(255,255,255,0.35)", fontSize: "10px", letterSpacing: "0.3em", textTransform: "uppercase", marginBottom: "24px" }}>
                 Detalle de Propiedad
               </p>
-              <h2 style={{ color: "#fff", fontSize: "clamp(36px, 4vw, 52px)", fontWeight: 700, lineHeight: 1.1, marginBottom: "12px", letterSpacing: "-0.02em" }}>
+              <h2
+                style={{
+                  color: "#fff",
+                  fontSize: isMobile ? "clamp(28px, 8vw, 40px)" : "clamp(36px, 4vw, 52px)",
+                  fontWeight: 700,
+                  lineHeight: 1.1,
+                  marginBottom: "12px",
+                  letterSpacing: "-0.02em",
+                }}
+              >
                 Penthouse
                 <br />
                 <span style={{ color: "rgba(255,255,255,0.45)" }}>En las Alturas</span>
               </h2>
-              <p style={{ color: "rgba(255,255,255,0.4)", fontSize: "14px", marginBottom: "32px", letterSpacing: "0.05em" }}>
+              <p style={{ color: "rgba(255,255,255,0.4)", fontSize: "14px", marginBottom: "28px", letterSpacing: "0.05em" }}>
                 Palermo Alto · Buenos Aires · Argentina
               </p>
 
-              <p style={{ color: "#fff", fontSize: "36px", fontWeight: 700, marginBottom: "40px", letterSpacing: "-0.01em" }}>
+              <p style={{ color: "#fff", fontSize: isMobile ? "28px" : "36px", fontWeight: 700, marginBottom: "32px", letterSpacing: "-0.01em" }}>
                 USD 850.000
               </p>
 
               {/* Stats */}
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "1px", background: "rgba(255,255,255,0.08)", marginBottom: "40px" }}>
+              <div
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: "repeat(3, 1fr)",
+                  gap: "1px",
+                  background: "rgba(255,255,255,0.08)",
+                  marginBottom: "32px",
+                }}
+              >
                 {[
                   { value: "3", label: "Ambientes" },
                   { value: "2", label: "Baños" },
@@ -517,16 +568,12 @@ export default function Home() {
                 ].map((stat) => (
                   <div
                     key={stat.label}
-                    style={{
-                      background: "#0a0a0a",
-                      padding: "20px 16px",
-                      textAlign: "center",
-                    }}
+                    style={{ background: "#0a0a0a", padding: isMobile ? "16px 8px" : "20px 16px", textAlign: "center" }}
                   >
-                    <div style={{ color: "#fff", fontSize: "28px", fontWeight: 700, marginBottom: "4px" }}>
+                    <div style={{ color: "#fff", fontSize: isMobile ? "22px" : "28px", fontWeight: 700, marginBottom: "4px" }}>
                       {stat.value}
                     </div>
-                    <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "11px", letterSpacing: "0.1em", textTransform: "uppercase" }}>
+                    <div style={{ color: "rgba(255,255,255,0.4)", fontSize: "10px", letterSpacing: "0.1em", textTransform: "uppercase" }}>
                       {stat.label}
                     </div>
                   </div>
@@ -534,20 +581,20 @@ export default function Home() {
               </div>
 
               {/* CTA */}
-              <div style={{ display: "flex", gap: "12px" }}>
+              <div style={{ display: "flex", gap: "12px", flexDirection: isMobile ? "column" : "row" }}>
                 <button
                   style={{
                     background: "#fff",
                     color: "#000",
                     border: "none",
-                    padding: "16px 32px",
+                    padding: isMobile ? "18px" : "16px 32px",
                     fontSize: "13px",
                     fontWeight: 600,
                     letterSpacing: "0.08em",
                     textTransform: "uppercase",
                     cursor: "pointer",
-                    flex: 1,
-                    transition: "background 0.2s ease",
+                    flex: isMobile ? "none" : 1,
+                    width: isMobile ? "100%" : "auto",
                   }}
                 >
                   Solicitar visita
@@ -557,14 +604,14 @@ export default function Home() {
                     background: "transparent",
                     color: "rgba(255,255,255,0.7)",
                     border: "1px solid rgba(255,255,255,0.2)",
-                    padding: "16px 32px",
+                    padding: isMobile ? "18px" : "16px 32px",
                     fontSize: "13px",
                     fontWeight: 500,
                     letterSpacing: "0.08em",
                     textTransform: "uppercase",
                     cursor: "pointer",
-                    flex: 1,
-                    transition: "all 0.2s ease",
+                    flex: isMobile ? "none" : 1,
+                    width: isMobile ? "100%" : "auto",
                   }}
                 >
                   Más info
@@ -585,7 +632,7 @@ export default function Home() {
                       display: "flex",
                       alignItems: "center",
                       gap: "16px",
-                      padding: "16px 0",
+                      padding: "15px 0",
                       borderBottom: i < FEATURES.length - 1 ? "1px solid rgba(255,255,255,0.07)" : "none",
                     }}
                   >
@@ -608,8 +655,8 @@ export default function Home() {
               {/* Contact info */}
               <div
                 style={{
-                  marginTop: "40px",
-                  padding: "24px",
+                  marginTop: "36px",
+                  padding: isMobile ? "20px" : "24px",
                   border: "1px solid rgba(255,255,255,0.1)",
                 }}
               >
@@ -633,10 +680,12 @@ export default function Home() {
             style={{
               maxWidth: "1100px",
               margin: "0 auto",
-              padding: "24px 40px",
+              padding: isMobile ? "20px" : "24px 40px",
               display: "flex",
-              alignItems: "center",
+              alignItems: isMobile ? "flex-start" : "center",
               justifyContent: "space-between",
+              flexDirection: isMobile ? "column" : "row",
+              gap: isMobile ? "8px" : "0",
             }}
           >
             <span style={{ color: "rgba(255,255,255,0.8)", fontWeight: 600, letterSpacing: "0.05em" }}>
