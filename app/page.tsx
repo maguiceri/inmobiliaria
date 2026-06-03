@@ -109,14 +109,26 @@ export default function Home() {
       }
     };
 
+    // If the video fails (not deployed, wrong path, etc.) show the site anyway
+    const onError = () => {
+      setVideoReady(false);
+      setLoading(false);
+    };
+
     video.addEventListener("loadedmetadata", onMetadata);
     video.addEventListener("progress", onProgress);
+    video.addEventListener("error", onError);
 
     if (video.readyState >= 1) onMetadata();
+
+    // Hard timeout: never stay on loading screen more than 8s
+    const timeout = setTimeout(() => setLoading(false), 8000);
 
     return () => {
       video.removeEventListener("loadedmetadata", onMetadata);
       video.removeEventListener("progress", onProgress);
+      video.removeEventListener("error", onError);
+      clearTimeout(timeout);
     };
   }, []);
 

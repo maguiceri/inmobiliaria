@@ -40,7 +40,6 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# large media files — keep local, serve from CDN or copy manually
-public/*.mp4
+# large media files — original stays local only
+public/inmobiliaria.mp4
 public/*.mov
-public/*.webm
